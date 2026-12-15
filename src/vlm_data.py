@@ -180,7 +180,7 @@ def composition_matches_formula(elements: Sequence[str], formula: Dict[str, int]
 # Image preprocessing + augmentation
 # --------------------------------------------------------------------------------------------
 def preprocess_image(arr_u8: np.ndarray, size: int) -> Image.Image:
-    img = Image.fromarray(arr_u8, mode="L")
+    img = Image.fromarray(np.ascontiguousarray(arr_u8, dtype=np.uint8))  # 2D uint8 -> mode "L"
     if size != arr_u8.shape[0]:
         img = img.resize((size, size), Image.BICUBIC)
     return img.convert("RGB")
