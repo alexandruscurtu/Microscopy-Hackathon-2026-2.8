@@ -71,7 +71,7 @@ def parse_args():
     # in-training generation eval
     ap.add_argument("--eval-samples", type=int, default=128)
     ap.add_argument("--eval-every", type=int, default=1, help="epochs between generation evals (0 = off)")
-    ap.add_argument("--eval-batch-size", type=int, default=16)
+    ap.add_argument("--eval-batch-size", type=int, default=8)
     ap.add_argument("--max-new-tokens", type=int, default=448)
     ap.add_argument("--report-to", default="tensorboard", help="tensorboard | wandb | none")
     ap.add_argument("--limit-train", type=int, default=0, help="debug: use only N training samples")
