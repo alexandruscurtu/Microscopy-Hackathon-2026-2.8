@@ -113,3 +113,31 @@ refined_struct, pose, metrics = refine_structure(model, target_stem_img_01, rank
 # 3) Export test predictions to JARVIS-Leaderboard AtomGen csv.zip
 export_atomgen_csv_zip([(sample_id, refined_struct, None)], "outputs/AI-AtomGen-stem-c2db-test-rmsd.csv.zip")
 ```
+
+---
+
+## 5. VLM Inverse Model with Lattice Hints (`train_vlm.sh`)
+
+LoRA fine-tune of **Qwen2.5-VL-7B-Instruct** (or Qwen3-VL-8B) as the inverse model
+`STEM image + formula + lattice_fft hint -> structure text`. The prompt is the dataset question plus the
+field of view plus the image-only ACF lattice hint from `src/lattice_fft.py`. On a 395-image train subset that hint
+gives the exact lattice for 72% of images and the exact lattice or a known sublattice/supercell for about 99%.
+Images are upsampled to 448 px (256 vision tokens). Training uses rot90 and intensity augmentation, and the loss
+covers only the answer tokens. Inference produces 1 greedy + 7 sampled candidates, which are optionally reranked
+and refined by the forward model (`rerank_candidates` / `refine_structure`).
+
+```bash
+pip install -r requirements-vlm.txt
+./train_vlm.sh                                   # 2 GPUs: hints -> DDP train -> val metrics -> test csv.zip
+MODEL=Qwen/Qwen3-VL-8B-Instruct OUT=checkpoints/vlm_qwen3vl8b ./train_vlm.sh
+./train_vlm.sh --no-hint --output-dir checkpoints/vlm_nohint   # ablation
+./train_vlm.sh --train-on-all                    # final model incl. internal val
+```
+
+| File | Role |
+|---|---|
+| `src/vlm_data.py` | hint cache, internal split (identical to `align_train_poses.py`), prompts, augmentation, collator |
+| `src/vlm_infer.py` | model loading, batched generation, parse/RMSD metrics |
+| `scripts/precompute_lattice_hints.py` | `data/lattice_hints.json` for train + test |
+| `scripts/train_vlm.py` | PEFT LoRA + HF Trainer (torchrun), per-epoch generation eval, keeps `best/` adapter |
+| `scripts/predict_vlm.py` | K-candidate decoding, AbS rerank/refine, `metrics.json` (val) / JARVIS `csv.zip` (test) |
