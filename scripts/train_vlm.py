@@ -54,8 +54,8 @@ def parse_args():
     ap.add_argument("--lr", type=float, default=1e-4)
     ap.add_argument("--warmup-frac", type=float, default=0.03)
     ap.add_argument("--weight-decay", type=float, default=0.0)
-    ap.add_argument("--per-device-batch-size", type=int, default=4)
-    ap.add_argument("--grad-accum", type=int, default=2)
+    ap.add_argument("--per-device-batch-size", type=int, default=2)
+    ap.add_argument("--grad-accum", type=int, default=4)
     ap.add_argument("--max-grad-norm", type=float, default=1.0)
     ap.add_argument("--num-workers", type=int, default=4)
     ap.add_argument("--seed", type=int, default=42)
@@ -64,8 +64,8 @@ def parse_args():
     ap.add_argument("--load-in-4bit", action="store_true", help="QLoRA (needs bitsandbytes)")
     ap.add_argument("--resume", default=None, help="checkpoint dir, or 'auto' for the latest one")
     # LoRA
-    ap.add_argument("--lora-r", type=int, default=64)
-    ap.add_argument("--lora-alpha", type=int, default=128)
+    ap.add_argument("--lora-r", type=int, default=32)
+    ap.add_argument("--lora-alpha", type=int, default=64)
     ap.add_argument("--lora-dropout", type=float, default=0.05)
     ap.add_argument("--no-vision-lora", action="store_true", help="LoRA only on the language model")
     # in-training generation eval
