@@ -1,0 +1,10 @@
+torch>=2.2
+numpy>=1.26,<2.3
+scipy>=1.11
+pillow>=10.0
+matplotlib>=3.8
+datasets>=2.18
+huggingface_hub>=0.22
+pyarrow>=15.0
+tqdm>=4.66
+scikit-image>=0.22
