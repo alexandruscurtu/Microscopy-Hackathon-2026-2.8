@@ -1,0 +1,20 @@
+Built formula-repair lookup table on 2828 train structures.
+Trained HistGradientBoosting z-height corrector on 2828 structures in 5.3s.
+Post-processed 314 predictions in 46.8s | actions={'z_corrected': 314, 'repaired_pattern': 1}
+Saved -> /home/haynababa/combined_pipeline/outputs/vlm7b_val_post/predictions.jsonl
+
+=== Comparison: BEFORE postprocess  -->  AFTER postprocess (N=314) ===
+  comp_match_rate (%)               :    97.77  -->     98.09  (+0.32)
+  MAE(a) [target <0.30 A]           :   0.0386  -->    0.0369  (-0.0017)
+  MAE(b) [A]                        :   0.0682  -->    0.0661  (-0.0021)
+  MAE(c) [A]                        :   0.2123  -->    0.2117  (-0.0006)
+  MAE(gamma) [deg]                  :    0.376  -->     0.376  (+0.000)
+  a within 0.30 A (%)               :    97.77  -->     97.77  (+0.00)
+  3D periodic RMSD mean [A]         :   0.4007  -->    0.3783  (-0.0224)
+  no_overlap_rate (%)               :   100.00  -->     99.68  (-0.32)
+  pymatgen match_rate (%)           :    97.77  -->     98.41  (+0.64)
+  pymatgen strict_match (%)         :    93.63  -->     94.27  (+0.64)
+  pymatgen rms_norm [target <0.10]  :   0.0776  -->    0.0716  (-0.0061)
+  pymatgen rms_A [A]                :   0.3134  -->    0.2900  (-0.0234)
+  pymatgen rms_norm < 0.10 (%)      :    72.61  -->     73.25  (+0.64)
+Saved full before/after report -> /home/haynababa/combined_pipeline/outputs/vlm7b_val_post/postprocess_3d_comparison.json

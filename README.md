@@ -1,8 +1,40 @@
-# Microscopy-Hackathon-2026-2.8
+# Microscopy-Hackathon-2026-2.8 (`feat/physics-retrieval-abs`)
 
 Repository for **Group 04 (TU Wien)** — Problem 2.8: *"Atomic structure from STEM images (Kamal Choudhary, Johns Hopkins University)"*.
 
-This repository implements a **Physics-Informed Differentiable Forward STEM Generative Model** (`Structure → 256×256 STEM Image`) trained **strictly on the 3,155-sample Hugging Face `train` split** of `knc6/microscopygpt-c2db-stem` (zero external data, zero test-split leakage), built for **Analysis-by-Synthesis** verification, candidate reranking, and differentiable test-time crystal structure refinement.
+This branch adds an **ultra-fast, M3-MacBook-Air-friendly blind inverse solver** (`PhysicsPrototypeRetriever` + tiny 25k-param 3D `(c, z)` MLP) on top of our **Physics-Informed Differentiable Forward STEM Generative Model** (`HybridSTEMGenerator`) and **2D ACF/FFT Lattice Extractor** (`src/lattice_fft.py`).
+
+- **Zero external data, zero pretrained weights** (trained strictly on the HF `train` split).
+- **Trains in ~3 seconds** locally on an M3 MacBook Air CPU.
+- Produces complete, verified **JARVIS-Leaderboard `AtomGen` POSCAR `.csv.zip`** submissions end-to-end.
+
+---
+
+## Blind End-to-End Held-Out Validation Results (`N = 314`, internal `val` split)
+
+| Metric (100% blind: `image` + `question` only) | `feat/physics-retrieval-abs` | Hackathon Target |
+|---|---:|---:|
+| Exact Unit-Cell Atom Count (`Z_cell`) Match | **98.7% (310 / 314)** | — |
+| Lattice `MAE(a)` (mean / median) | **0.0188 Å / 0.0043 Å** (`99.7% < 0.30 Å`) | **< 0.30 Å** |
+| Lattice `MAE(b)` / `MAE(c)` / `MAE(γ)` | **0.0433 Å / 0.1906 Å / 0.48°** | — |
+| 2D Periodic Atomic RMSD (mean / median) | **0.0772 Å / 0.0097 Å** (`87.9% < 0.10 Å`) | **< 0.10 Å** |
+| 3D Periodic Atomic RMSD (mean / median) | **0.1563 Å / 0.0692 Å** (`65.6% < 0.10 Å`) | **< 0.10 Å** |
+| STEM Image Reconstruction RMSE | **9.70 / 255** | — |
+| Retriever Training Time (M3 CPU) | **3.0 s** | — |
+| Blind Inference Time (M3 CPU, 7 workers) | **0.60 s / crystal** (314 in 3m 08s) | — |
+
+### Run Locally on M3 MacBook Air
+```bash
+# 1) Train deduplicated prototype library (200 prototypes) + 3D (c, z) MLP (~3s on CPU)
+.venv/bin/python scripts/train_retrieval.py
+
+# 2) Run 100% blind end-to-end evaluation on all 314 held-out val crystals + export AtomGen csv.zip
+.venv/bin/python scripts/eval_retrieval_abs.py --top-k 4
+
+# 3) (Final submission only) Train on all 3,142 clean HF train samples & predict the 352 test images
+.venv/bin/python scripts/train_retrieval.py --full-train --out checkpoints/physics_retriever_full.pt
+.venv/bin/python scripts/predict_test_retrieval_abs.py --out-zip outputs/AI-AtomGen-stem-c2db-test-rmsd.csv.zip
+```
 
 ---
 

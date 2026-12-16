@@ -1,0 +1,5 @@
+Built formula-repair lookup table on 3142 train structures.
+Trained HistGradientBoosting z-height corrector on 3142 structures in 5.9s.
+Post-processed 352 predictions in 15.0s | actions={'z_corrected': 352}
+Saved -> /home/haynababa/combined_pipeline/outputs/hybrid_test_post/predictions.jsonl
+JARVIS submission -> /home/haynababa/combined_pipeline/outputs/hybrid_test_post/AI-AtomGen-stem-c2db-test-rmsd.csv.zip (valid=352/352, overlaps=0)
