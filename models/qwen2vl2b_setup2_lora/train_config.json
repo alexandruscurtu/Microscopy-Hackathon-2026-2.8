@@ -1,0 +1,20 @@
+{
+  "setup": 2,
+  "prepared": "prepared",
+  "out": "runs\\final",
+  "model": "Qwen/Qwen2-VL-2B-Instruct",
+  "load_4bit": false,
+  "image_size": 280,
+  "epochs": 2,
+  "lr": 0.0002,
+  "batch_size": 4,
+  "grad_accum": 2,
+  "no_grad_ckpt": false,
+  "lora_r": 16,
+  "val_subset": 100,
+  "save_every": 100,
+  "fresh": false,
+  "limit": 0,
+  "seed": 0,
+  "include_val": true
+}
