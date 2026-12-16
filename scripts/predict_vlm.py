@@ -93,6 +93,11 @@ def select_candidate(texts: List[str], question: str, sample_id: str, img_u8: np
         seen.add(key)
         parsed.append(s)
     valid = [s for s in parsed if composition_matches_formula(s.elements, formula)] or parsed
+    sane_density = [
+        s for s in valid
+        if 0.6 <= (s.a * s.b * np.sin(np.radians(s.gamma)) / max(s.num_atoms, 1)) <= 10.5
+    ]
+    valid = sane_density or valid
     info: Dict = {"n_candidates": len(texts), "n_parsed": len(parsed), "n_valid": len(valid), "source": "greedy"}
     if not valid:
         info["source"] = "none"
