@@ -27,8 +27,9 @@ import torch
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from src.crystal import CrystalStructure2D, parse_structure_text
+from src.crystal import SYM_TO_Z, CrystalStructure2D, parse_structure_text
 from src.vlm_data import (
+    DARK_MAX_PIXEL,
     STEMStructureDataset,
     composition_matches_formula,
     formula_from_question,
@@ -73,8 +74,9 @@ def fallback_structure(question: str, hint: Dict) -> CrystalStructure2D:
     g = hint.get("gamma_vis") or 90.0
     k = len(els)
     fc = np.array([[(i + 0.5) / k, (i + 0.5) / k, 0.5] for i in range(k)])
+    z_nums = np.array([SYM_TO_Z.get(el, 6) for el in els], dtype=np.int64)
     return CrystalStructure2D(a=a, b=b, c=18.0, alpha=90, beta=90, gamma=g, elements=els,
-                              z_nums=np.zeros(k, dtype=np.int64), frac_coords=fc)
+                              z_nums=z_nums, frac_coords=fc)
 
 
 def select_candidate(texts: List[str], question: str, sample_id: str, img_u8: np.ndarray, fwd_model,
@@ -91,25 +93,50 @@ def select_candidate(texts: List[str], question: str, sample_id: str, img_u8: np
         seen.add(key)
         parsed.append(s)
     valid = [s for s in parsed if composition_matches_formula(s.elements, formula)] or parsed
-    info = {"n_candidates": len(texts), "n_parsed": len(parsed), "n_valid": len(valid), "source": "greedy"}
+    info: Dict = {"n_candidates": len(texts), "n_parsed": len(parsed), "n_valid": len(valid), "source": "greedy"}
     if not valid:
         info["source"] = "none"
         return {"structure": None, **info}
     chosen = valid[0]
+
+    # Guard against blank/corrupted dark images (avoid optimizing AbS on pure background noise)
+    if fwd_model is not None and int(img_u8.max()) < DARK_MAX_PIXEL:
+        info["source"] = "greedy_dark_skip_abs"
+        return {"structure": chosen, **info}
+
     if fwd_model is not None and (len(valid) > 1 or refine):
         from src.analysis_by_synthesis import refine_structure, rerank_candidates
 
         target = torch.from_numpy(img_u8.astype(np.float32) / 255.0).to(next(fwd_model.parameters()).device)
+        before_rmse: Optional[float] = None
         if len(valid) > 1:
             ranked = rerank_candidates(fwd_model, target, valid)
             chosen = ranked[0].structure
             info["source"] = f"abs_rerank(idx={ranked[0].index})"
             info["rerank_mse"] = float(ranked[0].score)
+            before_rmse = float(ranked[0].metrics.get("rmse_255", float("nan")))
         if refine:
             try:
-                chosen, _, m = refine_structure(fwd_model, target, chosen)
-                info["source"] += "+refine"
-                info["refine_rmse_255"] = float(m.get("rmse_255", float("nan")))
+                refined_s, _, m = refine_structure(fwd_model, target, chosen)
+                if before_rmse is None:
+                    before_rmse = float(m.get("init_rmse_255", float("nan")))
+                info["before_rmse_255"] = before_rmse
+                sane = (
+                    1.5 <= refined_s.a <= 20.0
+                    and 1.5 <= refined_s.b <= 20.0
+                    and 45.0 <= refined_s.gamma <= 140.0
+                    and bool(np.all(np.isfinite(refined_s.frac_coords)))
+                )
+                reverted = bool(m.get("reverted", 0.0) > 0.5)
+                if sane and not reverted:
+                    chosen = refined_s
+                    info["source"] += "+refine"
+                    info["refine_rmse_255"] = float(m.get("rmse_255", float("nan")))
+                    info["snapped"] = bool(m.get("snapped", 0.0) > 0.5)
+                else:
+                    info["source"] += "+refine_reverted"
+                    info["refine_rmse_255"] = before_rmse
+                    info["snapped"] = False
             except Exception as e:  # keep the unrefined candidate
                 info["refine_error"] = repr(e)
     return {"structure": chosen, **info}

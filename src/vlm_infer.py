@@ -8,7 +8,12 @@ from typing import Dict, List, Optional, Sequence
 import numpy as np
 import torch
 
-from .crystal import CrystalStructure2D, compute_2d_structure_rmsd, parse_structure_text
+from .crystal import (
+    CrystalStructure2D,
+    compute_2d_structure_rmsd,
+    compute_3d_structure_rmsd,
+    parse_structure_text,
+)
 from .vlm_data import build_messages
 
 RMSD_CAP_A = 1.0  # failures / mismatches count as this RMSD in the aggregate score
@@ -81,22 +86,39 @@ def try_parse(text: str, sample_id: str = "") -> Optional[CrystalStructure2D]:
 # --------------------------------------------------------------------------------------------
 def score_structure(pred: Optional[CrystalStructure2D], true: CrystalStructure2D) -> Dict:
     if pred is None:
-        return {"parsed": False, "comp_match": False, "err_a": None, "err_b": None, "err_gamma": None, "rmsd": None}
+        return {
+            "parsed": False,
+            "comp_match": False,
+            "err_a": None,
+            "err_b": None,
+            "err_c": None,
+            "err_gamma": None,
+            "rmsd": None,
+            "rmsd_3d": None,
+        }
     comp = sorted(pred.elements) == sorted(true.elements)
     rmsd = None
+    rmsd_3d = None
     if comp:
         try:
             r = compute_2d_structure_rmsd(pred, true)
             rmsd = float(r) if math.isfinite(r) else None
         except Exception:
             rmsd = None
+        try:
+            r3 = compute_3d_structure_rmsd(pred, true)
+            rmsd_3d = float(r3) if math.isfinite(r3) else None
+        except Exception:
+            rmsd_3d = None
     return {
         "parsed": True,
         "comp_match": comp,
         "err_a": abs(pred.a - true.a),
         "err_b": abs(pred.b - true.b),
+        "err_c": abs(pred.c - true.c),
         "err_gamma": abs(pred.gamma - true.gamma),
         "rmsd": rmsd,
+        "rmsd_3d": rmsd_3d,
     }
 
 
@@ -104,10 +126,11 @@ def summarize_scores(rows: List[Dict]) -> Dict[str, float]:
     n = max(len(rows), 1)
     parsed = [r for r in rows if r["parsed"]]
     rmsds = [r["rmsd"] for r in rows if r["rmsd"] is not None]
+    rmsds_3d = [r["rmsd_3d"] for r in rows if r.get("rmsd_3d") is not None]
     capped = [min(r["rmsd"], RMSD_CAP_A) if r["rmsd"] is not None else RMSD_CAP_A for r in rows]
 
     def _mean(key):
-        v = [r[key] for r in parsed if r[key] is not None]
+        v = [r[key] for r in parsed if r.get(key) is not None]
         return float(np.mean(v)) if v else float("nan")
 
     return {
@@ -116,10 +139,14 @@ def summarize_scores(rows: List[Dict]) -> Dict[str, float]:
         "comp_match_rate": sum(r["comp_match"] for r in rows) / n,
         "mae_a": _mean("err_a"),
         "mae_b": _mean("err_b"),
+        "mae_c": _mean("err_c"),
         "mae_gamma": _mean("err_gamma"),
         "lattice_a_within_0.3A": sum(1 for r in parsed if r["err_a"] is not None and r["err_a"] < 0.3) / n,
         "rmsd_mean": float(np.mean(rmsds)) if rmsds else float("nan"),
         "rmsd_median": float(np.median(rmsds)) if rmsds else float("nan"),
         "rmsd_below_0.1A": sum(1 for x in rmsds if x < 0.1) / n,
+        "rmsd_3d_mean": float(np.mean(rmsds_3d)) if rmsds_3d else float("nan"),
+        "rmsd_3d_median": float(np.median(rmsds_3d)) if rmsds_3d else float("nan"),
+        "rmsd_3d_below_0.1A": sum(1 for x in rmsds_3d if x < 0.1) / n,
         "score_capped_rmsd": float(np.mean(capped)),  # lower is better; failures count as 1.0 A
     }

@@ -233,3 +233,70 @@ def compute_2d_structure_rmsd(
             if val < best_rmsd:
                 best_rmsd = val
     return best_rmsd
+
+
+def compute_3d_structure_rmsd(
+    pred: CrystalStructure2D,
+    true: CrystalStructure2D,
+    allow_origin_shift: bool = True,
+) -> float:
+    """Compute periodic 3D atomic RMSD (in Angstroms) between predicted and true structures.
+
+    Matches atoms of the same element via Hungarian assignment under 3D periodic boundary
+    conditions in the true 3D lattice frame, optionally minimizing over a rigid 3D origin shift.
+    """
+    if sorted(pred.elements) != sorted(true.elements):
+        return float("inf")
+
+    L_true = true.lattice_matrix_3d()
+    f_pred = pred.frac_coords % 1.0
+    f_true = true.frac_coords % 1.0
+    els_pred = pred.elements
+    els_true = true.elements
+
+    def _eval_with_shift(shift_f: np.ndarray) -> float:
+        sq_dists: List[float] = []
+        for el in sorted(set(els_true)):
+            p_idx = [i for i, e in enumerate(els_pred) if e == el]
+            t_idx = [i for i, e in enumerate(els_true) if e == el]
+            fp = f_pred[p_idx] + shift_f[None, :]
+            ft = f_true[t_idx]
+            df = fp[:, None, :] - ft[None, :, :]
+            df = df - np.round(df)
+            dr = df @ L_true
+            cost = (dr ** 2).sum(axis=-1)
+            r_ind, c_ind = linear_sum_assignment(cost)
+            sq_dists.extend(cost[r_ind, c_ind].tolist())
+        return float(np.sqrt(np.mean(sq_dists)))
+
+    if not allow_origin_shift:
+        return _eval_with_shift(np.zeros(3))
+
+    best_rmsd = _eval_with_shift(np.zeros(3))
+    counts = {el: els_true.count(el) for el in set(els_true)}
+    anchor_el = min(counts, key=lambda e: counts[e])
+    p_anchors = [i for i, e in enumerate(els_pred) if e == anchor_el]
+    t_anchors = [i for i, e in enumerate(els_true) if e == anchor_el]
+
+    for pi in p_anchors:
+        for ti in t_anchors:
+            shift = f_true[ti] - f_pred[pi]
+            for _ in range(2):
+                res_list = []
+                for el in sorted(set(els_true)):
+                    p_idx = [i for i, e in enumerate(els_pred) if e == el]
+                    t_idx = [i for i, e in enumerate(els_true) if e == el]
+                    fp = f_pred[p_idx] + shift[None, :]
+                    ft = f_true[t_idx]
+                    df = fp[:, None, :] - ft[None, :, :]
+                    df = df - np.round(df)
+                    dr = df @ L_true
+                    cost = (dr ** 2).sum(axis=-1)
+                    r_ind, c_ind = linear_sum_assignment(cost)
+                    for ri, ci in zip(r_ind, c_ind):
+                        res_list.append(df[ri, ci])
+                shift = shift - np.mean(res_list, axis=0)
+            val = _eval_with_shift(shift)
+            if val < best_rmsd:
+                best_rmsd = val
+    return best_rmsd
