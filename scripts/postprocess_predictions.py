@@ -204,17 +204,28 @@ def main() -> None:
 
     if args.split == "test":
         preds = []
+        preds_with_target = []
         n_valid, n_overlap = 0, 0
         for rec in out_recs:
-            s = parse_structure_text(rec["prediction"], rec["id"])
+            sid = str(rec["id"])
+            s = parse_structure_text(rec["prediction"], sid)
             v = validate_poscar_structure(s)
             if v["poscar_valid"]:
                 n_valid += 1
             if v["has_atom_overlap"]:
                 n_overlap += 1
-            preds.append((rec["id"], s, None))
+            preds.append((sid, s, None))
+            idx = rec.get("idx")
+            if idx is None:
+                idx = id_to_idx.get(sid)
+            row = split_ds[int(idx)] if idx is not None else None
+            t_s = parse_structure_text(row["answer"], sid) if (row is not None and row.get("answer")) else None
+            preds_with_target.append((sid, s, t_s))
         zip_path = export_atomgen_csv_zip(preds, out_dir / "AI-AtomGen-stem-c2db-test-rmsd.csv.zip")
         print(f"JARVIS submission -> {zip_path.resolve()} (valid={n_valid}/{len(preds)}, overlaps={n_overlap})")
+        if any(t is not None for _, _, t in preds_with_target):
+            rmse_zip = export_atomgen_csv_zip(preds_with_target, out_dir / "AI-AtomGen-stem-c2db-test-rmse.csv.zip")
+            print(f"JARVIS AtomGen (Cell-37 id,target,prediction) -> {rmse_zip.resolve()}")
         return
 
     before_sum = summarize_3d_results(before_evals)

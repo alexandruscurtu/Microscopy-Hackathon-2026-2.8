@@ -42,6 +42,7 @@ from src.vlm_infer import try_parse
 def parse_poscar_to_crystal(poscar_text: str, sample_id: str = "") -> Optional[CrystalStructure2D]:
     """Parse a VASP POSCAR string back into a CrystalStructure2D."""
     try:
+        poscar_text = poscar_text.replace("\\n", "\n")
         lines = [ln.strip() for ln in poscar_text.splitlines() if ln.strip()]
         if len(lines) < 8:
             return None

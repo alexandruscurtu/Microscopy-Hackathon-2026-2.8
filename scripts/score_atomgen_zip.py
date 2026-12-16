@@ -26,9 +26,11 @@ from src.crystal import (
     compute_3d_structure_rmsd,
     parse_structure_text,
 )
+from src.metrics_3d import HAS_PYMATGEN, pymatgen_structure_match
 
 
 def parse_poscar_to_crystal(poscar_text: str, sample_id: str = "") -> CrystalStructure2D:
+    poscar_text = poscar_text.replace("\\n", "\n")
     lines = [ln.strip() for ln in poscar_text.strip().splitlines() if ln.strip()]
     scale = float(lines[1])
     L = np.array([[float(x) for x in lines[i].split()] for i in (2, 3, 4)], dtype=np.float64) * scale
@@ -91,6 +93,8 @@ def main() -> None:
 
     err_a, err_a_s, err_b, err_c, err_g = [], [], [], [], []
     rmsd2, rmsd3 = [], []
+    pmg_matched, pmg_strict_matched = [], []
+    pmg_rms_norm, pmg_rms_A = [], []
     per_sample = []
 
     for r in rows:
@@ -116,6 +120,15 @@ def main() -> None:
             )
             r2 = min(r2, compute_2d_structure_rmsd(swapped, true_s))
             r3 = min(r3, compute_3d_structure_rmsd(swapped, true_s, allow_z_flip=True))
+
+        if HAS_PYMATGEN:
+            pmg_res = pymatgen_structure_match(pred_s, true_s, ltol=0.3, stol=0.5, angle_tol=10.0)
+            pmg_strict = pymatgen_structure_match(pred_s, true_s, ltol=0.2, stol=0.3, angle_tol=5.0)
+            pmg_matched.append(bool(pmg_res["matched"]))
+            pmg_strict_matched.append(bool(pmg_strict["matched"]))
+            if pmg_res["matched"] and pmg_res["rms_norm"] is not None:
+                pmg_rms_norm.append(float(pmg_res["rms_norm"]))
+                pmg_rms_A.append(float(pmg_res["rms_A"]))
 
         err_a.append(ea)
         err_a_s.append(ea_s)
@@ -159,13 +172,38 @@ def main() -> None:
         "pct_rmsd3_under_0_10": round(100.0 * float((r3_arr < 0.10).mean()), 1),
     }
 
+    if HAS_PYMATGEN:
+        n_pmg = int(sum(pmg_matched))
+        n_strict = int(sum(pmg_strict_matched))
+        pmg_norm_arr = np.array(pmg_rms_norm, dtype=np.float64)
+        pmg_A_arr = np.array(pmg_rms_A, dtype=np.float64)
+        summary.update({
+            "jarvis_pmg_match_count": n_pmg,
+            "jarvis_pmg_match_pct": round(100.0 * n_pmg / N, 2),
+            "jarvis_pmg_strict_match_pct": round(100.0 * n_strict / N, 2),
+            "jarvis_pmg_rms_norm_mean": round(float(pmg_norm_arr.mean()), 4) if len(pmg_norm_arr) else None,
+            "jarvis_pmg_rms_norm_median": round(float(np.median(pmg_norm_arr)), 4) if len(pmg_norm_arr) else None,
+            "jarvis_pmg_rms_A_mean": round(float(pmg_A_arr.mean()), 4) if len(pmg_A_arr) else None,
+            "jarvis_pmg_pct_under_0_10": round(100.0 * float((pmg_norm_arr < 0.10).sum()) / N, 1) if len(pmg_norm_arr) else 0.0,
+        })
+
     print(f"\n================ OFFICIAL BLIND {args.split.upper()} SCORE (N={N}, dark={len(dark_ids)}) ================")
     print(f"  Valid POSCAR predictions         : {N}/{N} (100.0%)")
     print(f"  Exact Z_cell atom count match    : {summary['same_zcell_count']}/{N} ({summary['same_zcell_pct']:.1f}%)")
     print(f"  Lattice MAE(a) direct / sorted   : {summary['mae_a_direct_A']:.4f} A / {summary['mae_a_sorted_A']:.4f} A (median {summary['median_err_a_A']:.4f} A, <0.30A: {summary['pct_a_under_0_30']:.1f}%)  [target < 0.30 A]")
     print(f"  Lattice MAE(b) / MAE(c) / gamma  : {summary['mae_b_direct_A']:.4f} A / {summary['mae_c_A']:.4f} A / {summary['mae_gamma_deg']:.2f} deg")
-    print(f"  2D Periodic RMSD (mean / median) : {summary['rmsd_2d_mean_A']:.4f} A / {summary['rmsd_2d_median_A']:.4f} A (<0.10A: {summary['pct_rmsd2_under_0_10']:.1f}%)")
-    print(f"  3D Periodic RMSD (mean / median) : {summary['rmsd_3d_mean_A']:.4f} A / {summary['rmsd_3d_median_A']:.4f} A (<0.10A: {summary['pct_rmsd3_under_0_10']:.1f}%)  [target < 0.10 A]")
+    if HAS_PYMATGEN and summary.get("jarvis_pmg_rms_norm_mean") is not None:
+        print(
+            f"  JARVIS StructureMatcher (3D)     : rms_norm = {summary['jarvis_pmg_rms_norm_mean']:.4f} "
+            f"(median {summary['jarvis_pmg_rms_norm_median']:.4f}, rms_A = {summary['jarvis_pmg_rms_A_mean']:.4f} A)  [target < 0.10]"
+        )
+        print(
+            f"  JARVIS Match Rate (0.3/0.5/10)   : {summary['jarvis_pmg_match_count']}/{N} "
+            f"({summary['jarvis_pmg_match_pct']:.1f}%, strict={summary['jarvis_pmg_strict_match_pct']:.1f}%, "
+            f"rms_norm<0.10: {summary['jarvis_pmg_pct_under_0_10']:.1f}%)"
+        )
+    print(f"  2D Periodic RMSD (mean / median) : {summary['rmsd_2d_mean_A']:.4f} A / {summary['rmsd_2d_median_A']:.4f} A (<0.10A: {summary['pct_rmsd2_under_0_10']:.1f}%)  [target < 0.10 A]")
+    print(f"  3D Periodic RMSD (mean / median) : {summary['rmsd_3d_mean_A']:.4f} A / {summary['rmsd_3d_median_A']:.4f} A (<0.10A: {summary['pct_rmsd3_under_0_10']:.1f}%)  [custom unnormalized]")
 
     if args.out_json:
         p = Path(args.out_json)
