@@ -1,0 +1,5 @@
+314 predictions; selection sources: {'greedy': 314}
+[                     final] n=314 parse_rate=1.0000 comp_match_rate=0.9013 mae_a=0.3209 mae_b=0.4080 mae_gamma=3.0382 lattice_a_within_0.3A=0.7038 rmsd_mean=0.3480 rmsd_median=0.0000 rmsd_below_0.1A=0.5828 score_capped_rmsd=0.3730
+[                    greedy] n=314 parse_rate=1.0000 comp_match_rate=0.9013 mae_a=0.3209 mae_b=0.4080 mae_gamma=3.0382 lattice_a_within_0.3A=0.7038 rmsd_mean=0.3480 rmsd_median=0.0000 rmsd_below_0.1A=0.5828 score_capped_rmsd=0.3730
+[ oracle_best_of_candidates] n=314 parse_rate=1.0000 comp_match_rate=0.9013 mae_a=0.3209 mae_b=0.4080 mae_gamma=3.0382 lattice_a_within_0.3A=0.7038 rmsd_mean=0.3480 rmsd_median=0.0000 rmsd_below_0.1A=0.5828 score_capped_rmsd=0.3730
+Saved checkpoints/3b_nohint/val_eval/metrics.json
