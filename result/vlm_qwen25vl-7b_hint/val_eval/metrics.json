@@ -1,0 +1,41 @@
+{
+  "final": {
+    "n": 314,
+    "parse_rate": 1.0,
+    "comp_match_rate": 0.964968152866242,
+    "mae_a": 0.03843949044585988,
+    "mae_b": 0.09235668789808917,
+    "mae_gamma": 0.37261146496815284,
+    "lattice_a_within_0.3A": 0.9777070063694268,
+    "rmsd_mean": 0.2674643087033185,
+    "rmsd_median": 0.0,
+    "rmsd_below_0.1A": 0.6815286624203821,
+    "score_capped_rmsd": 0.2699828574061591
+  },
+  "greedy": {
+    "n": 314,
+    "parse_rate": 1.0,
+    "comp_match_rate": 0.964968152866242,
+    "mae_a": 0.03843949044585988,
+    "mae_b": 0.09235668789808917,
+    "mae_gamma": 0.37261146496815284,
+    "lattice_a_within_0.3A": 0.9777070063694268,
+    "rmsd_mean": 0.2674643087033185,
+    "rmsd_median": 0.0,
+    "rmsd_below_0.1A": 0.6815286624203821,
+    "score_capped_rmsd": 0.2699828574061591
+  },
+  "oracle_best_of_candidates": {
+    "n": 314,
+    "parse_rate": 1.0,
+    "comp_match_rate": 0.964968152866242,
+    "mae_a": 0.03843949044585988,
+    "mae_b": 0.09235668789808917,
+    "mae_gamma": 0.37261146496815284,
+    "lattice_a_within_0.3A": 0.9777070063694268,
+    "rmsd_mean": 0.2674643087033185,
+    "rmsd_median": 0.0,
+    "rmsd_below_0.1A": 0.6815286624203821,
+    "score_capped_rmsd": 0.2699828574061591
+  }
+}

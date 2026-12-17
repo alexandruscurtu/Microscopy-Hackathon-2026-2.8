@@ -56,6 +56,7 @@ def load_internal_splits(
     data_dir: str,
     aligned_json: str,
     min_train_align_r: float = 0.85,
+    train_on_all: bool = False,
 ) -> Tuple[List[Dict], List[Dict]]:
     """Load strictly train-split samples partitioned into internal train_fit and val."""
     ds = load_from_disk(data_dir)
@@ -90,6 +91,8 @@ def load_internal_splits(
         }
         if rec["internal_split"] == "val":
             val_items.append(item)
+            if train_on_all and item["init_r"] >= min_train_align_r:
+                train_items.append(item)  # final model: val is also trained on (val metrics no longer held out)
         else:
             if item["init_r"] < min_train_align_r:
                 skipped_low_r += 1
@@ -461,6 +464,8 @@ def main() -> None:
     parser.add_argument("--crop-size", type=int, default=128)
     parser.add_argument("--batch-size", type=int, default=16)
     parser.add_argument("--seed", type=int, default=42)
+    parser.add_argument("--train-on-all", action="store_true",
+                        help="final model: also train on internal val (val numbers are then not held out)")
     args = parser.parse_args()
 
     torch.manual_seed(args.seed)
@@ -468,7 +473,7 @@ def main() -> None:
     device = resolve_device(args.device)
     print(f"Training HybridSTEMGenerator on device={device}")
 
-    train_items, val_items = load_internal_splits(args.data_dir, args.aligned_json)
+    train_items, val_items = load_internal_splits(args.data_dir, args.aligned_json, train_on_all=args.train_on_all)
 
     model = HybridSTEMGenerator(
         fov_A=12.80,

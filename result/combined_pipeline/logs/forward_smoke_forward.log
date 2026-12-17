@@ -1,0 +1,25 @@
+Training HybridSTEMGenerator on device=cuda
+Loaded internal splits (strictly from HF train): train_fit=2818 (filtered 10 low-r outliers), val=314
+Parameters: physics=107, residual_unet=105,329
+Uncalibrated Physics baseline on val: {'rmse_255_mean': 10.9811, 'rmse_255_median': 9.8736, 'mae_255_mean': 8.6498, 'psnr_mean': 27.586, 'ssim_mean': 0.7212, 'pearson_r_mean': 0.9704, 'pearson_r_median': 0.9755, 'fft_loss_mean': 3.2199}
+
+=== Stage 1: Differentiable Physics Renderer Calibration (1 epochs) ===
+  [Phys Ep 1/1] 22.8s | train_rmse=11.16 | val_rmse=10.52 (med=9.57) | val_r=0.9710 | val_ssim=0.7294 | val_psnr=27.97 dB
+  Learned physics params: {'fov_A': 12.800000190734863, 'sigmas_A': [0.237, 0.4573, 0.568, 0.835], 'psf_weights': [0.139, 0.6831, 0.135, 0.0429], 'z_pow': 1.7785, 'dedup_sigma_A': 0.0159, 'contrast_gamma': 1.104, 'min_sub_weight': 0.7155, 'scale_255': 215.39, 'bias_255': 12.33, 'delta_z_std': 0.0298}
+
+Precomputing 5-channel physics feature maps for Stage 2...
+  Precomputed 2818 train + 314 val feature maps in 11.3s
+
+=== Stage 2: Compact Residual U-Net Training (1 epochs, crop=128) ===
+  [UNet Ep  1/1]  4.9s | train_rmse=10.29 | val_rmse=10.47 (med=9.65) | delta_rms=2.40/255 *best*
+
+=== Stage 3: Calibrating Spatially-Correlated STEM Noise Model ===
+  Fitted noise parameters: {'sigma_bg_255': 8.01, 'sigma_shot_255': 15.68, 'resid_dx_corr': 0.8579, 'resid_dy_corr': 0.8576}
+  Noise realism check on val (64 imgs): real_std=12.19 vs syn_std=11.53 | real_dx_corr=0.890 vs syn_dx_corr=0.846
+
+================ HELD-OUT VALIDATION SUMMARY (Internal Val Split) ================
+  Uncalibrated Physics : RMSE=10.98/255 (med 9.87) | PSNR=27.59 dB | SSIM=0.7212 | r=0.9704
+  Trained Physics Only : RMSE=10.52/255 (med 9.57) | PSNR=27.97 dB | SSIM=0.7294 | r=0.9710
+  Hybrid (Phys + UNet) : RMSE=10.47/255 (med 9.65) | PSNR=27.99 dB | SSIM=0.7309 | r=0.9712
+Saved model checkpoint to /home/haynababa/combined_pipeline/checkpoints/smoke_forward.pt
+Saved validation comparison grid to /home/haynababa/combined_pipeline/outputs/val_generation_comparison.png

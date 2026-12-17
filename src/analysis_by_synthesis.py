@@ -88,6 +88,48 @@ def _fft_phase_corr_single(
     return float(cc[idx]), dx * px_A, -dy * px_A
 
 
+def _fft_phase_corr_batch_torch(
+    target_2d: torch.Tensor,
+    preds_b: torch.Tensor,
+    fov_A: float,
+) -> Tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
+    """Batched circular FFT phase correlation on GPU/CPU without host copies.
+
+    Args:
+        target_2d: (H, W) target image tensor
+        preds_b: (B, H, W) candidate rendered images
+        fov_A: physical field of view in Angstroms
+
+    Returns:
+        (max_cc, shift_x_A, shift_y_A) each of shape (B,)
+    """
+    B, H, W = preds_b.shape
+    t0 = (target_2d - target_2d.mean()).unsqueeze(0)  # (1, H, W)
+    p0 = preds_b - preds_b.mean(dim=(-2, -1), keepdim=True)
+    t_norm = torch.linalg.norm(t0)
+    p_norms = torch.linalg.norm(p0.reshape(B, -1), dim=-1)
+    denom = t_norm * p_norms
+    valid = denom >= 1e-12
+
+    Ft = torch.fft.rfft2(t0)
+    Fp = torch.fft.rfft2(p0)
+    cc_map = torch.fft.irfft2(Ft * torch.conj(Fp), s=(H, W)) / denom.clamp(min=1e-12)[:, None, None]
+    cc_flat = cc_map.reshape(B, -1)
+    max_cc, flat_idx = cc_flat.max(dim=-1)
+    iy = torch.div(flat_idx, W, rounding_mode="floor")
+    ix = flat_idx % W
+    dy = torch.where(iy <= H // 2, iy, iy - H).to(preds_b.dtype)
+    dx = torch.where(ix <= W // 2, ix, ix - W).to(preds_b.dtype)
+    px_A = fov_A / float(W)
+    shx = dx * px_A
+    shy = -dy * px_A
+
+    max_cc = torch.where(valid, max_cc, torch.full_like(max_cc, -1.0))
+    shx = torch.where(valid, shx, torch.zeros_like(shx))
+    shy = torch.where(valid, shy, torch.zeros_like(shy))
+    return max_cc, shx, shy
+
+
 def align_pose(
     model: HybridSTEMGenerator,
     target_img: torch.Tensor,
@@ -111,11 +153,11 @@ def align_pose(
     target_256 = target_img.to(device=device, dtype=torch.float32)
     fov_A = float(model.physics.fov_A.detach().cpu())
 
-    target_coarse = F.interpolate(
+    target_coarse_t = F.interpolate(
         target_256.unsqueeze(0).unsqueeze(0),
         size=(coarse_size, coarse_size),
         mode="area",
-    )[0, 0].cpu().numpy()
+    )[0, 0]
     target_ref = F.interpolate(
         target_256.unsqueeze(0).unsqueeze(0),
         size=(refine_size, refine_size),
@@ -130,19 +172,33 @@ def align_pose(
     zero_t = torch.tensor(0.0, dtype=torch.float32, device=device)
 
     def _sweep_angles(flip_x: bool) -> List[Tuple[float, float, float, float, bool]]:
-        cands = []
+        angles = list(range(0, 360, angle_step))
         with torch.no_grad():
-            for ang in range(0, 360, angle_step):
-                pred_c = model.physics.render_fast_1g(
-                    a_t, b_t, g_t, fxy_t, z_t,
-                    torch.tensor(float(ang), dtype=torch.float32, device=device),
-                    zero_t, zero_t,
-                    img_size=coarse_size, flip_x=flip_x,
-                )
-                cc, shx, shy = _fft_phase_corr_single(target_coarse, pred_c.cpu().numpy(), fov_A)
-                if flip_x:
-                    shx = -shx
-                cands.append((cc, float(ang), shx, shy, flip_x))
+            preds_c = torch.stack(
+                [
+                    model.physics.render_fast_1g(
+                        a_t, b_t, g_t, fxy_t, z_t,
+                        torch.tensor(float(ang), dtype=torch.float32, device=device),
+                        zero_t, zero_t,
+                        img_size=coarse_size, flip_x=flip_x,
+                    )
+                    for ang in angles
+                ],
+                dim=0,
+            )
+            ccs, shxs, shys = _fft_phase_corr_batch_torch(target_coarse_t, preds_c, fov_A)
+            if flip_x:
+                shxs = -shxs
+        cands = [
+            (
+                float(ccs[i].item()),
+                float(angles[i]),
+                float(shxs[i].item()),
+                float(shys[i].item()),
+                flip_x,
+            )
+            for i in range(len(angles))
+        ]
         cands.sort(key=lambda x: x[0], reverse=True)
         return cands
 
@@ -227,6 +283,120 @@ def rerank_candidates(
     return results
 
 
+def _quick_shift_align(
+    model: HybridSTEMGenerator,
+    target_256: torch.Tensor,
+    struct: CrystalStructure2D,
+    pose: Pose2D,
+    steps: int = 10,
+) -> Pose2D:
+    """Re-center (shift_x, shift_y) quickly after snapping lattice parameters."""
+    device = target_256.device
+    target_ref = F.interpolate(
+        target_256.unsqueeze(0).unsqueeze(0), size=(128, 128), mode="area"
+    )[0, 0]
+    a_t = torch.tensor(struct.a, dtype=torch.float32, device=device)
+    b_t = torch.tensor(struct.b, dtype=torch.float32, device=device)
+    g_t = torch.tensor(struct.gamma, dtype=torch.float32, device=device)
+    fxy_t = torch.tensor(struct.frac_xy, dtype=torch.float32, device=device)
+    z_t = torch.tensor(struct.z_nums, dtype=torch.long, device=device)
+    rot_t = torch.tensor(pose.rot_deg, dtype=torch.float32, device=device)
+    shx = torch.tensor(pose.shift_x, dtype=torch.float32, device=device, requires_grad=True)
+    shy = torch.tensor(pose.shift_y, dtype=torch.float32, device=device, requires_grad=True)
+    opt = torch.optim.Adam([shx, shy], lr=0.025)
+    for _ in range(steps):
+        opt.zero_grad()
+        pred = model.physics.render_fast_1g(
+            a_t, b_t, g_t, fxy_t, z_t, rot_t, shx, shy, img_size=128, flip_x=pose.flip_x
+        )
+        loss = F.mse_loss(pred, target_ref)
+        loss.backward()
+        opt.step()
+    return Pose2D(
+        rot_deg=pose.rot_deg,
+        shift_x=float(shx.detach().cpu()),
+        shift_y=float(shy.detach().cpu()),
+        flip_x=pose.flip_x,
+    )
+
+
+def snap_crystal_symmetry(
+    model: HybridSTEMGenerator,
+    target_256: torch.Tensor,
+    struct: CrystalStructure2D,
+    pose: Pose2D,
+    a_b_tol: float = 0.05,
+    gamma_tol: float = 1.8,
+    rot_tol: float = 1.5,
+    max_mse_ratio: float = 1.015,
+) -> Tuple[CrystalStructure2D, Pose2D, Dict[str, float], bool]:
+    """Snap near-canonical 2D lattices (hexagonal/square/rectangular) when image fit stays intact."""
+    device = target_256.device
+    with torch.no_grad():
+        base_pred, _ = model.forward_from_structure(
+            struct, pose=pose, img_size=256, apply_unet=model.use_unet, device=device
+        )
+        base_metrics = image_metrics(base_pred, target_256)
+
+    candidates: List[Tuple[CrystalStructure2D, Pose2D]] = []
+    ab_mean = 0.5 * (struct.a + struct.b)
+    ab_close = abs(struct.a - struct.b) <= a_b_tol
+
+    if ab_close and abs(struct.gamma - 120.0) <= gamma_tol:
+        s_hex = copy.deepcopy(struct)
+        s_hex.a, s_hex.b, s_hex.gamma = ab_mean, ab_mean, 120.0
+        candidates.append((s_hex, pose))
+    if ab_close and abs(struct.gamma - 60.0) <= gamma_tol:
+        s_hex60 = copy.deepcopy(struct)
+        s_hex60.a, s_hex60.b, s_hex60.gamma = ab_mean, ab_mean, 60.0
+        candidates.append((s_hex60, pose))
+    if ab_close and abs(struct.gamma - 90.0) <= gamma_tol:
+        s_sq = copy.deepcopy(struct)
+        s_sq.a, s_sq.b, s_sq.gamma = ab_mean, ab_mean, 90.0
+        candidates.append((s_sq, pose))
+    elif abs(struct.gamma - 90.0) <= gamma_tol:
+        s_rect = copy.deepcopy(struct)
+        s_rect.gamma = 90.0
+        candidates.append((s_rect, pose))
+
+    nearest_rot15 = round(pose.rot_deg / 15.0) * 15.0
+    if abs(pose.rot_deg - nearest_rot15) <= rot_tol:
+        rot_pose = Pose2D(
+            rot_deg=nearest_rot15 % 360.0,
+            shift_x=pose.shift_x,
+            shift_y=pose.shift_y,
+            flip_x=pose.flip_x,
+        )
+        candidates.append((copy.deepcopy(struct), rot_pose))
+        if candidates and len(candidates) > 1:
+            candidates.append((copy.deepcopy(candidates[0][0]), rot_pose))
+
+    if not candidates:
+        return struct, pose, base_metrics, False
+
+    best_struct = struct
+    best_pose = pose
+    best_metrics = base_metrics
+    best_mse = base_metrics["mse"] * max_mse_ratio
+    snapped = False
+
+    for cand_s, cand_p in candidates:
+        aligned_p = _quick_shift_align(model, target_256, cand_s, cand_p, steps=10)
+        with torch.no_grad():
+            pred, _ = model.forward_from_structure(
+                cand_s, pose=aligned_p, img_size=256, apply_unet=model.use_unet, device=device
+            )
+            m = image_metrics(pred, target_256)
+        if m["mse"] <= best_mse:
+            best_mse = m["mse"]
+            best_struct = cand_s
+            best_pose = aligned_p
+            best_metrics = m
+            snapped = True
+
+    return best_struct, best_pose, best_metrics, snapped
+
+
 def refine_structure(
     model: HybridSTEMGenerator,
     target_img: torch.Tensor,
@@ -240,6 +410,8 @@ def refine_structure(
     fft_weight: float = 0.0004,
     min_visibility_for_coord_opt: float = 0.08,
     scale_sweep: Tuple[float, ...] = (0.90, 0.95, 1.0, 1.05, 1.10),
+    snap_symmetry: bool = True,
+    revert_if_worse: bool = True,
 ) -> Tuple[CrystalStructure2D, Pose2D, Dict[str, float]]:
     """Differentiable Analysis-by-Synthesis refinement of (a, b, gamma, frac_xy) from a noisy guess.
 
@@ -250,7 +422,8 @@ def refine_structure(
          pulls lattice parameters (a, b, gamma) and heavy atomic columns into the global basin.
       3. Fine stage (full-res pixel MSE + FFT loss via full HybridSTEMGenerator physics+U-Net):
          refines lattice parameters and fractional coordinates to sub-pixel precision while
-         lightly anchoring low-Z invisible atoms via `prior_weight_coords`.
+         anchoring low-Z invisible atoms via visibility-weighted `prior_weight_coords`.
+      4. Optional canonical symmetry snapping and safety revert if image error degrades.
     """
     device = next(model.parameters()).device
     target_256 = target_img.to(device=device, dtype=torch.float32)
@@ -265,6 +438,7 @@ def refine_structure(
         best_init_s = copy.deepcopy(init_struct)
         best_pose = Pose2D()
         best_init_score = float("inf")
+        init_pose_ref: Optional[Pose2D] = None
         for sc in scale_sweep:
             cand = copy.deepcopy(init_struct)
             cand.a = float(np.clip(init_struct.a * sc, 2.0, 12.0))
@@ -274,11 +448,26 @@ def refine_structure(
                 refine_steps=15, top_k_refine=1,
                 use_unet_for_score=False,
             )
+            if abs(sc - 1.0) < 1e-6:
+                init_pose_ref = pose_c
             score_c = m_c["mse"] + fft_weight * m_c["fft_loss"]
             if score_c < best_init_score:
                 best_init_score = score_c
                 best_init_s = cand
                 best_pose = pose_c
+
+        if init_pose_ref is None:
+            init_pose_ref, _ = align_pose(
+                model, target_256, init_struct,
+                refine_steps=15, top_k_refine=1,
+                use_unet_for_score=False,
+            )
+        with torch.no_grad():
+            init_pred_ref, _ = model.forward_from_structure(
+                init_struct, pose=init_pose_ref, img_size=256,
+                apply_unet=model.use_unet, device=device,
+            )
+            init_metrics_ref = image_metrics(init_pred_ref, target_256)
 
         # Parameterize structure & pose
         a_p = torch.tensor(best_init_s.a, dtype=torch.float32, device=device, requires_grad=True)
@@ -300,6 +489,8 @@ def refine_structure(
         z_float = z_t.to(torch.float32)
         rel_vis = (z_float / z_float.max().clamp(min=1.0)) ** 2  # (K,) in (0, 1]
         vis_mask = torch.clamp((rel_vis - min_visibility_for_coord_opt) / 0.10, 0.0, 1.0)  # smooth 0..1
+        # Strongly anchor low-visibility atoms while avoiding bias on clearly visible heavy atoms
+        anchor_w = (1.0 - 0.85 * vis_mask)[:, None]
 
         def _current_fxy() -> torch.Tensor:
             if not refine_coords:
@@ -343,7 +534,7 @@ def refine_structure(
             else:
                 loss_pix = F.mse_loss(pred, target_256)
             loss_fft = fft_log_magnitude_loss(pred, target_256)
-            loss_prior = prior_weight_coords * (dfxy ** 2).mean() if refine_coords else 0.0
+            loss_prior = prior_weight_coords * (anchor_w * (dfxy ** 2)).mean() if refine_coords else 0.0
             loss = loss_pix + (2.5 * fft_weight) * loss_fft + loss_prior
             loss.backward()
             opt1.step()
@@ -375,7 +566,7 @@ def refine_structure(
             )
             loss_pix = F.mse_loss(pred, target_256)
             loss_fft = fft_log_magnitude_loss(pred, target_256)
-            loss_prior = prior_weight_coords * (dfxy ** 2).mean() if refine_coords else 0.0
+            loss_prior = prior_weight_coords * (anchor_w * (dfxy ** 2)).mean() if refine_coords else 0.0
             loss = loss_pix + (0.5 * fft_weight) * loss_fft + loss_prior
             loss.backward()
             opt2.step()
@@ -410,6 +601,26 @@ def refine_structure(
                 apply_unet=model.use_unet, device=device,
             )
             metrics = image_metrics(pred_final, target_256)
+
+        did_snap = False
+        if snap_symmetry:
+            refined, final_pose, metrics, did_snap = snap_crystal_symmetry(
+                model, target_256, refined, final_pose
+            )
+
+        reverted = 0.0
+        if revert_if_worse and (
+            not np.isfinite(metrics["mse"]) or metrics["mse"] > init_metrics_ref["mse"] * 1.02
+        ):
+            refined = copy.deepcopy(init_struct)
+            final_pose = init_pose_ref
+            metrics = dict(init_metrics_ref)
+            did_snap = False
+            reverted = 1.0
+
+        metrics["init_rmse_255"] = float(init_metrics_ref["rmse_255"])
+        metrics["snapped"] = 1.0 if did_snap else 0.0
+        metrics["reverted"] = reverted
         return refined, final_pose, metrics
     finally:
         for p, rg in zip(model.parameters(), req_grad_backup):

@@ -164,6 +164,110 @@ def parse_structure_text(text: str, sample_id: str = "") -> CrystalStructure2D:
     )
 
 
+def parse_formula_from_question(question: str) -> Dict[str, int]:
+    """Extract reduced chemical formula element counts from MicroscopyGPT question string."""
+    m = re.search(r"The chemical formula is ([A-Za-z0-9]+)\.", question)
+    if not m:
+        raise ValueError(f"Could not extract chemical formula from question: {question!r}")
+    counts: Dict[str, int] = {}
+    for el, num in re.findall(r"([A-Z][a-z]?)(\d*)", m.group(1)):
+        counts[el] = counts.get(el, 0) + (int(num) if num else 1)
+    if not counts:
+        raise ValueError(f"Empty formula parsed from question: {question!r}")
+    return counts
+
+
+def compute_3d_structure_rmsd(
+    pred: CrystalStructure2D,
+    true: CrystalStructure2D,
+    allow_z_flip: bool = False,
+    allow_origin_shift: bool = True,
+) -> float:
+    """Compute periodic 3D atomic RMSD (in Angstroms) between predicted and true 2D slabs.
+
+    Same-element atoms are matched by Hungarian assignment under 3D periodic boundary conditions
+    in the true lattice frame, minimized over a rigid origin shift (unless allow_origin_shift=False).
+    allow_z_flip=True also tries z -> 1 - z, a 180-deg in-plane rotation, inversion and (a == b)
+    x<->y exchange: a top-down projection cannot tell which face of the layer points up.
+
+    Defaults (strict, no flips) match the vlm-lattice-hint metrics; the physics-retrieval
+    scripts pass allow_z_flip=True explicitly.
+    """
+    if sorted(pred.elements) != sorted(true.elements):
+        return float("inf")
+
+    L_true = true.lattice_matrix_3d()
+    els_pred = pred.elements
+    els_true = true.elements
+    f_true = true.frac_coords % 1.0
+
+    counts = {el: els_true.count(el) for el in set(els_true)}
+    anchor_el = min(counts, key=lambda e: counts[e])
+    p_anchors = [i for i, e in enumerate(els_pred) if e == anchor_el]
+    t_anchors = [i for i, e in enumerate(els_true) if e == anchor_el]
+
+    def _eval_3d(fp_base: np.ndarray, shift_f: np.ndarray) -> float:
+        sq_dists: List[float] = []
+        for el in sorted(set(els_true)):
+            p_idx = [i for i, e in enumerate(els_pred) if e == el]
+            t_idx = [i for i, e in enumerate(els_true) if e == el]
+            fp = fp_base[p_idx] + shift_f[None, :]
+            ft = f_true[t_idx]
+            df = fp[:, None, :] - ft[None, :, :]
+            df = df - np.round(df)
+            dr = df @ L_true
+            cost = (dr ** 2).sum(axis=-1)
+            r_ind, c_ind = linear_sum_assignment(cost)
+            sq_dists.extend(cost[r_ind, c_ind].tolist())
+        return float(np.sqrt(np.mean(sq_dists)))
+
+    if not allow_origin_shift:
+        return _eval_3d(pred.frac_coords % 1.0, np.zeros(3))
+
+    best_rmsd = _eval_3d(pred.frac_coords % 1.0, np.zeros(3))
+    z_variants = [pred.frac_coords % 1.0]
+    if allow_z_flip:
+        # 180-deg in-plane rotation (-x, -y, z), z-mirror (x, y, 1-z), inversion (-x, -y, 1-z)
+        for sx, sy, sz in [(1, 1, -1), (-1, -1, 1), (-1, -1, -1)]:
+            v = pred.frac_coords.copy()
+            if sx < 0:
+                v[:, 0] = -v[:, 0]
+            if sy < 0:
+                v[:, 1] = -v[:, 1]
+            if sz < 0:
+                v[:, 2] = 1.0 - v[:, 2]
+            z_variants.append(v % 1.0)
+        # For equal a == b lattices (square / hexagonal), also check (y, x) exchange symmetry
+        if abs(true.a - true.b) < 0.15:
+            for base in list(z_variants):
+                sw = base[:, [1, 0, 2]] % 1.0
+                z_variants.append(sw)
+
+    for fp_base in z_variants:
+        for pi in p_anchors:
+            for ti in t_anchors:
+                shift = f_true[ti] - fp_base[pi]
+                for _ in range(2):
+                    res_list = []
+                    for el in sorted(set(els_true)):
+                        p_idx = [i for i, e in enumerate(els_pred) if e == el]
+                        t_idx = [i for i, e in enumerate(els_true) if e == el]
+                        fp = fp_base[p_idx] + shift[None, :]
+                        ft = f_true[t_idx]
+                        df = fp[:, None, :] - ft[None, :, :]
+                        df = df - np.round(df)
+                        dr = df @ L_true
+                        cost = (dr ** 2).sum(axis=-1)
+                        r_ind, c_ind = linear_sum_assignment(cost)
+                        for ri, ci in zip(r_ind, c_ind):
+                            res_list.append(df[ri, ci])
+                    shift = shift - np.mean(res_list, axis=0)
+                val = _eval_3d(fp_base, shift)
+                if val < best_rmsd:
+                    best_rmsd = val
+    return best_rmsd
+
+
 def compute_2d_structure_rmsd(
     pred: CrystalStructure2D,
     true: CrystalStructure2D,
@@ -233,3 +337,4 @@ def compute_2d_structure_rmsd(
             if val < best_rmsd:
                 best_rmsd = val
     return best_rmsd
+

@@ -1,0 +1,20 @@
+{
+  "n_val": 314,
+  "elapsed_s": 116.2,
+  "sec_per_crystal": 0.37,
+  "same_zcell_rate": 0.9873,
+  "mae_a_direct_A": 0.0187,
+  "mae_a_sorted_A": 0.0178,
+  "median_err_a_A": 0.004,
+  "mae_b_direct_A": 0.0429,
+  "mae_c_A": 0.1909,
+  "mae_gamma_deg": 0.475,
+  "rmsd_2d_mean_finite_A": 0.0775,
+  "rmsd_2d_median_finite_A": 0.0096,
+  "rmsd_3d_mean_finite_A": 0.1539,
+  "rmsd_3d_median_finite_A": 0.0654,
+  "pct_a_under_0_30": 99.7,
+  "pct_rmsd3_under_0_10": 67.2,
+  "pct_rmsd2_under_0_10": 87.9,
+  "mean_img_rmse_255": 9.71
+}

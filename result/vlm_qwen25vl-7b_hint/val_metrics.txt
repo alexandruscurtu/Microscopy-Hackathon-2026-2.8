@@ -1,0 +1,5 @@
+314 predictions; selection sources: {'greedy': 314}
+[                     final] n=314 parse_rate=1.0000 comp_match_rate=0.9650 mae_a=0.0384 mae_b=0.0924 mae_gamma=0.3726 lattice_a_within_0.3A=0.9777 rmsd_mean=0.2675 rmsd_median=0.0000 rmsd_below_0.1A=0.6815 score_capped_rmsd=0.2700
+[                    greedy] n=314 parse_rate=1.0000 comp_match_rate=0.9650 mae_a=0.0384 mae_b=0.0924 mae_gamma=0.3726 lattice_a_within_0.3A=0.9777 rmsd_mean=0.2675 rmsd_median=0.0000 rmsd_below_0.1A=0.6815 score_capped_rmsd=0.2700
+[ oracle_best_of_candidates] n=314 parse_rate=1.0000 comp_match_rate=0.9650 mae_a=0.0384 mae_b=0.0924 mae_gamma=0.3726 lattice_a_within_0.3A=0.9777 rmsd_mean=0.2675 rmsd_median=0.0000 rmsd_below_0.1A=0.6815 score_capped_rmsd=0.2700
+Saved checkpoints/Qwen2.5-VL-7B-Instruct_1215_1933/val_eval/metrics.json

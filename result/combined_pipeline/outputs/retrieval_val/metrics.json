@@ -1,0 +1,29 @@
+{
+  "final": {
+    "n": 314,
+    "parse_rate": 1.0,
+    "comp_match_rate": 0.9872611464968153,
+    "mae_a": 0.017993630573248404,
+    "mae_b": 0.0424203821656051,
+    "mae_c": 0.1906687898089173,
+    "mae_gamma": 0.4554140127388535,
+    "lattice_a_within_0.3A": 0.9968152866242038,
+    "rmsd_mean": 0.07773210663676207,
+    "rmsd_median": 0.010029972883902265,
+    "rmsd_below_0.1A": 0.8789808917197452,
+    "rmsd_3d_mean": 0.2070822249343531,
+    "rmsd_3d_median": 0.06635447887861418,
+    "rmsd_3d_below_0.1A": 0.6528662420382165,
+    "score_capped_rmsd": 0.08594310991586153
+  },
+  "winner_source": {
+    "retrieval": 314
+  },
+  "cfg": {
+    "use_vlm": false,
+    "max_vlm": 4,
+    "extra_prior": 0.0,
+    "top_k": 5,
+    "refine": true
+  }
+}

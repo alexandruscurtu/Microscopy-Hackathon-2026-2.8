@@ -1,0 +1,11 @@
+Fitting PhysicsPrototypeRetriever on 3142 crystals (ALL clean HF train)...
+Trained & saved in 14.82s -> /home/haynababa/combined_pipeline/checkpoints/physics_retriever_full.pt
+Training summary: {
+  "n_train": 3142,
+  "n_prototypes": 206,
+  "n_mlp_pairs": 3063,
+  "loo_mae_c_raw_A": 0.1613,
+  "loo_mae_c_mlp_A": 0.1179,
+  "loo_mae_thick_raw_A": 0.27,
+  "loo_mae_thick_mlp_A": 0.1202
+}

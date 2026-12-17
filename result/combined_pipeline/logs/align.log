@@ -1,0 +1,45 @@
+Aligning 3155 train samples using 24 worker processes...
+  completed 132/3155 (19.9s)
+  completed 264/3155 (20.0s)
+  completed 396/3155 (20.1s)
+  completed 528/3155 (21.0s)
+  completed 660/3155 (21.0s)
+  completed 792/3155 (21.0s)
+  completed 924/3155 (26.0s)
+  completed 1056/3155 (26.6s)
+  completed 1188/3155 (26.9s)
+  completed 1320/3155 (26.9s)
+  completed 1452/3155 (27.3s)
+  completed 1584/3155 (27.6s)
+  completed 1716/3155 (32.7s)
+  completed 1848/3155 (33.2s)
+  completed 1980/3155 (33.2s)
+  completed 2112/3155 (33.3s)
+  completed 2244/3155 (33.9s)
+  completed 2376/3155 (34.1s)
+  completed 2508/3155 (39.1s)
+  completed 2640/3155 (39.2s)
+  completed 2772/3155 (39.4s)
+  completed 2904/3155 (39.9s)
+  completed 3036/3155 (39.9s)
+  completed 3155/3155 (40.4s)
+
+Done in 40.6s!
+Clean train samples: 3142 | Corrupted dark noise samples: 13
+Internal split: train_fit=2828, val=314
+Initial uncalibrated physics alignment:
+  Pearson r: mean=0.9716, median=0.9763, p5=0.9558, p1=0.9091, min=0.0254
+  RMSE/255:  mean=10.96, median=9.88, p95=16.85
+  flip_x=True count: 675/3142
+  Lowest 10 correlations:
+    idx=1346 F2Ir2-6ab59c2ae465_1x1x1_001       r=0.0254 rmse=86.55 rot=210.4 flip=True
+    idx= 420 Cl4Hf4O4-53e5d2dcbc73_1x1x1_001    r=0.1959 rmse=52.85 rot=210.2 flip=True
+    idx=2187 I4O4Ti4-7db0d51eed88_1x1x1_001     r=0.2104 rmse=51.11 rot=29.8 flip=True
+    idx= 553 Cl4O4Ti4-564e4eff6470_1x1x1_001    r=0.2119 rmse=64.95 rot=29.0 flip=False
+    idx=2193 I4Se4Zr4-18ac264ee602_1x1x1_001    r=0.3012 rmse=45.30 rot=270.5 flip=False
+    idx=3144 I4O4Zr4-397f97d0e1bb_1x1x1_001     r=0.3781 rmse=48.28 rot=209.9 flip=True
+    idx=1396 C2F2Se2Zr3-d39aca1676f9_1x1x1_001  r=0.4293 rmse=47.27 rot=90.8 flip=True
+    idx=1526 Ir2S6-9de2260d3d9d_1x1x1_001       r=0.4759 rmse=39.08 rot=179.3 flip=True
+    idx=3041 HfZr3Te8-916e19eae465_1x1x1_001    r=0.7845 rmse=20.30 rot=299.9 flip=False
+    idx=1874 TiSe2-0684166af1fd_1x1x1_001       r=0.8052 rmse=28.12 rot=90.0 flip=True
+Saved aligned train poses to /home/haynababa/combined_pipeline/data/train_aligned.json

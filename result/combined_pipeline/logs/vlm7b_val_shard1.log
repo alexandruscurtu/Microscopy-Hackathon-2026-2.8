@@ -1,0 +1,22 @@
+Loading weights:   0%|          | 0/729 [00:00<?, ?it/s]Loading weights:  70%|███████   | 513/729 [00:00<00:00, 5128.93it/s]Loading weights: 100%|██████████| 729/729 [00:00<00:00, 5192.84it/s]
+  4/79 (11s)
+  8/79 (26s)
+  12/79 (42s)
+  16/79 (57s)
+  20/79 (69s)
+  24/79 (80s)
+  28/79 (93s)
+  32/79 (108s)
+  36/79 (123s)
+  40/79 (137s)
+  44/79 (155s)
+  48/79 (171s)
+  52/79 (189s)
+  56/79 (201s)
+  60/79 (213s)
+  64/79 (230s)
+  68/79 (247s)
+  72/79 (262s)
+  76/79 (283s)
+  79/79 (294s)
+Wrote shard outputs/vlm7b_val/predictions.shard1of4.jsonl; run again with --merge-shards when all shards finish.

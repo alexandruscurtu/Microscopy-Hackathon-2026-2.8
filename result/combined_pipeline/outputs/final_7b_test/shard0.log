@@ -1,0 +1,24 @@
+Loading weights:   0%|          | 0/729 [00:00<?, ?it/s]Loading weights:  77%|███████▋  | 558/729 [00:00<00:00, 5570.14it/s]Loading weights: 100%|██████████| 729/729 [00:00<00:00, 5648.49it/s]
+  4/88 (19s)
+  8/88 (33s)
+  12/88 (47s)
+  16/88 (62s)
+  20/88 (75s)
+  24/88 (95s)
+  28/88 (114s)
+  32/88 (137s)
+  36/88 (149s)
+  40/88 (163s)
+  44/88 (178s)
+  48/88 (196s)
+  52/88 (206s)
+  56/88 (221s)
+  60/88 (233s)
+  64/88 (246s)
+  68/88 (260s)
+  72/88 (275s)
+  76/88 (286s)
+  80/88 (303s)
+  84/88 (315s)
+  88/88 (330s)
+Wrote shard outputs/final_7b_test/predictions.shard0of4.jsonl; run again with --merge-shards when all shards finish.

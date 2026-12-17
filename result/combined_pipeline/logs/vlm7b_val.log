@@ -1,0 +1,5 @@
+314 predictions; selection sources: {'greedy': 314}
+[                     final] n=314 parse_rate=1.0000 comp_match_rate=0.9777 mae_a=0.0386 mae_b=0.0682 mae_c=0.2123 mae_gamma=0.3758 lattice_a_within_0.3A=0.9777 rmsd_mean=0.2565 rmsd_median=0.0000 rmsd_below_0.1A=0.6911 rmsd_3d_mean=0.4048 rmsd_3d_median=0.1511 rmsd_3d_below_0.1A=0.3631 score_capped_rmsd=0.2522
+[                    greedy] n=314 parse_rate=1.0000 comp_match_rate=0.9682 mae_a=0.0385 mae_b=0.0923 mae_c=0.2086 mae_gamma=0.3758 lattice_a_within_0.3A=0.9777 rmsd_mean=0.2579 rmsd_median=0.0000 rmsd_below_0.1A=0.6847 rmsd_3d_mean=0.4081 rmsd_3d_median=0.1555 rmsd_3d_below_0.1A=0.3535 score_capped_rmsd=0.2606
+[ oracle_best_of_candidates] n=314 parse_rate=1.0000 comp_match_rate=0.9809 mae_a=0.0388 mae_b=0.0926 mae_c=0.1890 mae_gamma=0.3758 lattice_a_within_0.3A=0.9777 rmsd_mean=0.0654 rmsd_median=0.0000 rmsd_below_0.1A=0.8694 rmsd_3d_mean=0.2229 rmsd_3d_median=0.1088 rmsd_3d_below_0.1A=0.4650 score_capped_rmsd=0.0805
+Saved outputs/vlm7b_val/metrics.json

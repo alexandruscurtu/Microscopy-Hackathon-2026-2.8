@@ -1,0 +1,62 @@
+{
+  "train_fit_size": 3130,
+  "val_size": 314,
+  "val_metrics_init": {
+    "rmse_255_mean": 10.981116054998331,
+    "rmse_255_median": 9.873587713964678,
+    "mae_255_mean": 8.649795805667615,
+    "psnr_mean": 27.586006701452146,
+    "ssim_mean": 0.7211789343885596,
+    "pearson_r_mean": 0.9704155842210077,
+    "pearson_r_median": 0.97549968957901,
+    "fft_loss_mean": 3.219864190004434
+  },
+  "val_metrics_physics": {
+    "rmse_255_mean": 10.407778806234205,
+    "rmse_255_median": 9.55625984666863,
+    "mae_255_mean": 8.106020795727137,
+    "psnr_mean": 28.053003455211424,
+    "ssim_mean": 0.7310629660053256,
+    "pearson_r_mean": 0.9712078034593041,
+    "pearson_r_median": 0.97623211145401,
+    "fft_loss_mean": 2.8536353916119617
+  },
+  "val_metrics_hybrid": {
+    "rmse_255_mean": 10.343687471956828,
+    "rmse_255_median": 9.482120503547776,
+    "mae_255_mean": 8.05475912905138,
+    "psnr_mean": 28.103264927650777,
+    "ssim_mean": 0.7309479107574193,
+    "pearson_r_mean": 0.9714024508265173,
+    "pearson_r_median": 0.9764709174633026,
+    "fft_loss_mean": 2.842448362878933
+  },
+  "noise_stats": {
+    "sigma_bg_255": 8.02,
+    "sigma_shot_255": 15.0,
+    "resid_dx_corr": 0.8539,
+    "resid_dy_corr": 0.8536
+  },
+  "physics_summary": {
+    "fov_A": 12.800000190734863,
+    "sigmas_A": [
+      0.1771,
+      0.4603,
+      0.5522,
+      0.8172
+    ],
+    "psf_weights": [
+      0.1347,
+      0.6918,
+      0.1334,
+      0.0401
+    ],
+    "z_pow": 1.772,
+    "dedup_sigma_A": 0.0155,
+    "contrast_gamma": 1.1151,
+    "min_sub_weight": 0.6802,
+    "scale_255": 223.36,
+    "bias_255": 13.59,
+    "delta_z_std": 0.0187
+  }
+}

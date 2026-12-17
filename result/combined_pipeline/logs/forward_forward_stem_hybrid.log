@@ -1,0 +1,44 @@
+Training HybridSTEMGenerator on device=cuda
+Loaded internal splits (strictly from HF train): train_fit=2818 (filtered 10 low-r outliers), val=314
+Parameters: physics=107, residual_unet=105,329
+Uncalibrated Physics baseline on val: {'rmse_255_mean': 10.9811, 'rmse_255_median': 9.8736, 'mae_255_mean': 8.6498, 'psnr_mean': 27.586, 'ssim_mean': 0.7212, 'pearson_r_mean': 0.9704, 'pearson_r_median': 0.9755, 'fft_loss_mean': 3.2199}
+
+=== Stage 1: Differentiable Physics Renderer Calibration (5 epochs) ===
+  [Phys Ep 1/5] 22.7s | train_rmse=11.16 | val_rmse=10.52 (med=9.57) | val_r=0.9710 | val_ssim=0.7294 | val_psnr=27.97 dB
+  [Phys Ep 2/5] 22.3s | train_rmse=10.82 | val_rmse=10.46 (med=9.67) | val_r=0.9710 | val_ssim=0.7305 | val_psnr=28.00 dB
+  [Phys Ep 3/5] 22.6s | train_rmse=10.75 | val_rmse=10.48 (med=9.51) | val_r=0.9711 | val_ssim=0.7302 | val_psnr=28.01 dB
+  [Phys Ep 4/5] 22.3s | train_rmse=10.71 | val_rmse=10.42 (med=9.51) | val_r=0.9711 | val_ssim=0.7307 | val_psnr=28.05 dB
+  [Phys Ep 5/5] 22.3s | train_rmse=10.67 | val_rmse=10.42 (med=9.56) | val_r=0.9711 | val_ssim=0.7308 | val_psnr=28.05 dB
+  Learned physics params: {'fov_A': 12.800000190734863, 'sigmas_A': [0.1795, 0.4582, 0.5653, 0.798], 'psf_weights': [0.1359, 0.6915, 0.1312, 0.0414], 'z_pow': 1.7665, 'dedup_sigma_A': 0.0141, 'contrast_gamma': 1.1128, 'min_sub_weight': 0.6735, 'scale_255': 222.65, 'bias_255': 13.53, 'delta_z_std': 0.0181}
+
+Precomputing 5-channel physics feature maps for Stage 2...
+  Precomputed 2818 train + 314 val feature maps in 11.3s
+
+=== Stage 2: Compact Residual U-Net Training (16 epochs, crop=128) ===
+  [UNet Ep  1/16]  4.8s | train_rmse=10.22 | val_rmse=10.42 (med=9.58) | delta_rms=0.51/255 *best*
+  [UNet Ep  2/16]  4.4s | train_rmse=10.20 | val_rmse=10.41 (med=9.56) | delta_rms=0.87/255 *best*
+  [UNet Ep  3/16]  4.5s | train_rmse=10.20 | val_rmse=10.39 (med=9.52) | delta_rms=0.72/255 *best*
+  [UNet Ep  4/16]  4.4s | train_rmse=10.19 | val_rmse=10.40 (med=9.55) | delta_rms=1.03/255
+  [UNet Ep  5/16]  4.4s | train_rmse=10.19 | val_rmse=10.39 (med=9.53) | delta_rms=0.59/255 *best*
+  [UNet Ep  6/16]  4.4s | train_rmse=10.17 | val_rmse=10.38 (med=9.54) | delta_rms=0.75/255 *best*
+  [UNet Ep  7/16]  4.3s | train_rmse=10.17 | val_rmse=10.39 (med=9.54) | delta_rms=0.72/255
+  [UNet Ep  8/16]  4.4s | train_rmse=10.17 | val_rmse=10.39 (med=9.55) | delta_rms=0.93/255
+  [UNet Ep  9/16]  4.4s | train_rmse=10.16 | val_rmse=10.39 (med=9.54) | delta_rms=1.10/255
+  [UNet Ep 10/16]  4.4s | train_rmse=10.16 | val_rmse=10.39 (med=9.56) | delta_rms=0.96/255
+  [UNet Ep 11/16]  4.4s | train_rmse=10.17 | val_rmse=10.37 (med=9.52) | delta_rms=1.03/255 *best*
+  [UNet Ep 12/16]  4.4s | train_rmse=10.13 | val_rmse=10.37 (med=9.51) | delta_rms=1.12/255
+  [UNet Ep 13/16]  4.4s | train_rmse=10.14 | val_rmse=10.36 (med=9.54) | delta_rms=1.19/255
+  [UNet Ep 14/16]  4.4s | train_rmse=10.12 | val_rmse=10.38 (med=9.56) | delta_rms=1.41/255
+  [UNet Ep 15/16]  4.4s | train_rmse=10.12 | val_rmse=10.36 (med=9.53) | delta_rms=1.36/255
+  [UNet Ep 16/16]  4.4s | train_rmse=10.10 | val_rmse=10.37 (med=9.53) | delta_rms=1.41/255
+
+=== Stage 3: Calibrating Spatially-Correlated STEM Noise Model ===
+  Fitted noise parameters: {'sigma_bg_255': 7.97, 'sigma_shot_255': 15.41, 'resid_dx_corr': 0.8556, 'resid_dy_corr': 0.8553}
+  Noise realism check on val (64 imgs): real_std=12.07 vs syn_std=11.32 | real_dx_corr=0.888 vs syn_dx_corr=0.843
+
+================ HELD-OUT VALIDATION SUMMARY (Internal Val Split) ================
+  Uncalibrated Physics : RMSE=10.98/255 (med 9.87) | PSNR=27.59 dB | SSIM=0.7212 | r=0.9704
+  Trained Physics Only : RMSE=10.42/255 (med 9.56) | PSNR=28.05 dB | SSIM=0.7308 | r=0.9711
+  Hybrid (Phys + UNet) : RMSE=10.37/255 (med 9.52) | PSNR=28.09 dB | SSIM=0.7307 | r=0.9713
+Saved model checkpoint to /home/haynababa/combined_pipeline/checkpoints/forward_stem_hybrid.pt
+Saved validation comparison grid to /home/haynababa/combined_pipeline/outputs/val_generation_comparison.png

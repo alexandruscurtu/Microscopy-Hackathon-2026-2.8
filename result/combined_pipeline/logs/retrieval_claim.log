@@ -1,0 +1,46 @@
+Running BLIND end-to-end Physics Retrieval + AbS on 314 held-out val crystals (workers=24, refine=True, mlp3d=True)...
+  completed 15/314 (48.0s)
+  completed 30/314 (49.2s)
+  completed 45/314 (49.2s)
+  completed 60/314 (49.2s)
+  completed 75/314 (49.2s)
+  completed 90/314 (49.3s)
+  completed 105/314 (57.8s)
+  completed 120/314 (57.8s)
+  completed 135/314 (78.2s)
+  completed 150/314 (80.1s)
+  completed 165/314 (80.1s)
+  completed 180/314 (80.2s)
+  completed 195/314 (86.6s)
+  completed 210/314 (86.6s)
+  completed 225/314 (86.6s)
+  completed 240/314 (106.0s)
+  completed 255/314 (112.0s)
+  completed 270/314 (112.0s)
+  completed 285/314 (114.1s)
+  completed 300/314 (114.1s)
+  completed 314/314 (115.9s)
+
+================ BLIND END-TO-END VAL RESULTS (N=314, 116.2s) ================
+  Unit-cell count match (exact Z_cell) : 310/314 (98.7%)
+  Lattice MAE(a) direct / sorted       : 0.0187 A / 0.0178 A (median 0.0040 A, <0.30A: 99.7%)  [target < 0.30 A]
+  Lattice MAE(b) / MAE(c) / MAE(gamma) : 0.0429 A / 0.1909 A / 0.47 deg
+  2D Atomic RMSD (mean / median)       : 0.0775 A / 0.0096 A (<0.10A: 87.9%)
+  3D Atomic RMSD (mean / median)       : 0.1539 A / 0.0654 A (<0.10A: 67.2%)  [target < 0.10 A]
+  STEM Image Reconstruction RMSE       : 9.71 / 255
+
+  Top 12 hardest val samples:
+    Cl4S4Zr4     | true=(7.04,7.07,g=119,N=12) pred=(3.52,3.53,g=120,N= 3) | |da|=3.516 rmsd2=inf rmsd3=inf imgRMSE=8.7 (p0_prim)
+    Cl4Hf4O4     | true=(6.44,6.55,g=119,N=12) pred=(6.68,9.02,g= 97,N= 6) | |da|=0.239 rmsd2=inf rmsd3=inf imgRMSE=39.3 (p128_2x1_a)
+    AlSb         | true=(4.39,4.39,g=120,N= 2) pred=(4.42,4.39,g=120,N= 4) | |da|=0.027 rmsd2=inf rmsd3=inf imgRMSE=8.6 (p9_prim)
+    Al2Br4       | true=(3.98,6.89,g= 90,N= 6) pred=(3.98,3.98,g=120,N= 3) | |da|=0.004 rmsd2=inf rmsd3=inf imgRMSE=8.5 (p15_prim)
+    C2O2Mn3      | true=(2.88,2.88,g=120,N= 7) pred=(2.88,2.88,g=120,N= 7) | |da|=0.004 rmsd2=1.181 rmsd3=1.773 imgRMSE=11.8 (p45_prim)
+    Ru2Se6       | true=(7.19,3.57,g= 90,N= 8) pred=(7.20,3.58,g= 90,N= 8) | |da|=0.007 rmsd2=1.107 rmsd3=1.454 imgRMSE=21.7 (p90_prim)
+    Ni2O2        | true=(3.13,3.13,g=119,N= 4) pred=(3.13,5.42,g= 90,N= 4) | |da|=0.003 rmsd2=0.717 rmsd3=1.290 imgRMSE=9.5 (p54_centered)
+    Cl2Tl2       | true=(5.32,5.43,g=119,N= 4) pred=(5.33,5.43,g=119,N= 4) | |da|=0.007 rmsd2=0.014 rmsd3=1.246 imgRMSE=7.4 (p66_prim)
+    PbCl2        | true=(4.39,4.39,g=120,N= 3) pred=(4.39,4.39,g=120,N= 3) | |da|=0.003 rmsd2=1.197 rmsd3=1.197 imgRMSE=7.4 (p1_prim)
+    Bi2I2        | true=(5.48,5.48,g=119,N= 4) pred=(5.48,5.48,g=120,N= 4) | |da|=0.002 rmsd2=0.006 rmsd3=1.166 imgRMSE=7.4 (p22_prim)
+    AsIS         | true=(3.84,3.84,g=120,N= 3) pred=(3.85,3.85,g=120,N= 3) | |da|=0.007 rmsd2=1.045 rmsd3=1.064 imgRMSE=9.3 (p0_prim)
+    HgO2         | true=(3.25,3.39,g=109,N= 3) pred=(3.25,3.39,g=110,N= 3) | |da|=0.004 rmsd2=0.986 rmsd3=1.002 imgRMSE=7.8 (p17_prim)
+
+Exported & verified AtomGen archive: /home/haynababa/combined_pipeline/outputs/val_physics_retrieval_abs.csv.zip (val_physics_retrieval_abs.csv, 314 POSCAR rows)
